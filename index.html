@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chrono / 01 — Split-Flap Temporizador</title>
+  <!-- Google Fonts para Oswald y JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+  
+  <style>
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; margin: 0; }
+    body {
+      background: #08080a;
+      color: #f4f4f5;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+    }
+
+    .timer-app {
+      min-height: 100vh;
+      overflow-x: hidden;
+      padding: 34px clamp(16px, 4vw, 76px) 28px;
+      background: radial-gradient(ellipse at 50% 44%, #19191d 0%, #0d0d10 42%, #08080a 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .topbar {
+      width: 100%;
+      max-width: 1180px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: #77777e;
+      font-size: 10px;
+      letter-spacing: .22em;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .brand-mark { display: flex; align-items: center; gap: 10px; }
+    .status { display: flex; align-items: center; gap: 10px; }
+    .status-dot {
+      width: 6px; height: 6px;
+      border-radius: 99px;
+      background: #b7f59e;
+      box-shadow: 0 0 10px #b7f59e;
+    }
+
+    .hero { text-align: center; margin: 48px 0 36px; }
+    .eyebrow { color: #8f8f97; font-size: 10px; letter-spacing: .28em; font-family: 'JetBrains Mono', monospace; }
+    .eyebrow span, footer span { color: #505057; margin: 0 8px; }
+    .hero h1 {
+      margin: 14px 0 6px;
+      font-size: clamp(32px, 5vw, 56px);
+      font-weight: 300;
+      letter-spacing: -.04em;
+    }
+    .subtitle { color: #77777e; font-size: 13px; margin: 0; }
+
+    .display-panel { width: min(100%, 1080px); }
+
+    /* Estilos del mecanismo de tarjetas Split-Flap en 3D */
+    .display-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr) clamp(90px, 12vw, 150px);
+      gap: clamp(6px, 1.5vw, 24px);
+      align-items: end;
+      justify-content: center;
+    }
+
+    .flap-group { min-width: 0; text-align: center; }
+    .flap-row { display: flex; justify-content: center; gap: clamp(2px, 0.5vw, 6px); }
+
+    /* Tarjeta individual por dígito con efecto mecanico Split-Flap */
+    .flap-card {
+      position: relative;
+      width: clamp(2rem, 5.5vw, 5.2rem);
+      height: clamp(3.2rem, 8.5vw, 7.8rem);
+      background-color: #141417;
+      border-radius: clamp(4px, 0.8vw, 8px);
+      perspective: 400px;
+      box-shadow: 0 10px 20px rgba(0,0,0,0.8), 0 2px 4px rgba(0,0,0,0.6);
+      border: 1px solid #28282d;
+      flex-shrink: 0;
+    }
+
+    .flap-group-wide .flap-card {
+      width: clamp(1.5rem, 4vw, 3.8rem);
+      height: clamp(2.5rem, 6.5vw, 5.8rem);
+      opacity: 0.88;
+    }
+
+    /* Mitades de la tarjeta split flap */
+    .flap-half {
+      position: absolute;
+      left: 0; right: 0;
+      height: 50%;
+      overflow: hidden;
+      background: linear-gradient(180deg, #222226 0%, #151518 100%);
+      color: #f4f4f5;
+      text-align: center;
+      line-height: 0;
+      backface-visibility: hidden;
+    }
+
+    .flap-top {
+      top: 0;
+      border-top-left-radius: clamp(3px, 0.6vw, 7px);
+      border-top-right-radius: clamp(3px, 0.6vw, 7px);
+      border-bottom: 1px solid #08080a;
+      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.12);
+    }
+
+    .flap-bottom {
+      bottom: 0;
+      border-bottom-left-radius: clamp(3px, 0.6vw, 7px);
+      border-bottom-right-radius: clamp(3px, 0.6vw, 7px);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: inset 0 -2px 4px rgba(0, 0, 0, 0.8);
+    }
+
+    .flap-top .flap-text {
+      position: absolute;
+      top: 100%; left: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    .flap-bottom .flap-text {
+      position: absolute;
+      top: 0%; left: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    .flap-text {
+      font-family: 'Oswald', sans-serif;
+      font-size: clamp(2.2rem, 6.2vw, 5.8rem);
+      font-weight: 700;
+      color: #f4f4f5;
+      text-shadow: 0 2px 5px rgba(0, 0, 0, 0.9);
+      letter-spacing: -0.01em;
+    }
+
+    .flap-group-wide .flap-text {
+      font-size: clamp(1.6rem, 4.5vw, 4.2rem);
+      color: #a1a1aa;
+    }
+
+    /* Bisagras laterales metálicas */
+    .flap-card::before, .flap-card::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      width: clamp(2px, 0.5vw, 5px);
+      height: clamp(5px, 1vw, 10px);
+      background: linear-gradient(180deg, #3f3f46 0%, #18181b 100%);
+      border: 1px solid #09090b;
+      border-radius: 2px;
+      z-index: 25;
+      transform: translateY(-50%);
+    }
+    .flap-card::before { left: -2px; }
+    .flap-card::after { right: -2px; }
+
+    /* Animación de rotación 3D de las hojas */
+    .flap-leaf {
+      position: absolute;
+      left: 0; right: 0;
+      height: 50%;
+      overflow: hidden;
+      z-index: 10;
+      backface-visibility: hidden;
+      transform-style: preserve-3d;
+    }
+
+    .flap-leaf-top {
+      top: 0;
+      transform-origin: bottom;
+      border-top-left-radius: clamp(3px, 0.6vw, 7px);
+      border-top-right-radius: clamp(3px, 0.6vw, 7px);
+      animation: flipTop 0.11s ease-in forwards;
+    }
+
+    .flap-leaf-bottom {
+      bottom: 0;
+      transform-origin: top;
+      border-bottom-left-radius: clamp(3px, 0.6vw, 7px);
+      border-bottom-right-radius: clamp(3px, 0.6vw, 7px);
+      animation: flipBottom 0.11s ease-out 0.11s forwards;
+      transform: rotateX(90deg);
+    }
+
+    @keyframes flipTop {
+      0% { transform: rotateX(0deg); }
+      100% { transform: rotateX(-90deg); }
+    }
+
+    @keyframes flipBottom {
+      0% { transform: rotateX(90deg); }
+      100% { transform: rotateX(0deg); }
+    }
+
+    .flap-label {
+      display: block;
+      margin-top: 14px;
+      color: #8a8a91;
+      font-size: 9px;
+      text-align: center;
+      letter-spacing: .3em;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .display-baseline {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      color: #55555c;
+      font-size: 9px;
+      letter-spacing: .28em;
+      margin-top: 32px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .display-baseline span:first-child, .display-baseline span:last-child {
+      height: 1px; flex: 1; background: #242428;
+    }
+
+    .mode-switch {
+      margin-top: 42px;
+      padding: 4px;
+      border: 1px solid #242428;
+      border-radius: 8px;
+      display: flex;
+      background: #0d0d0f;
+    }
+    .mode-switch button, .duration-hint {
+      border: 0;
+      background: transparent;
+      color: #66666d;
+      font-size: 10px;
+      letter-spacing: .19em;
+      padding: 10px 18px;
+      font-family: 'JetBrains Mono', monospace;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .mode-switch button.active {
+      color: #e7e7e9;
+      background: #252529;
+      border-radius: 5px;
+    }
+
+    .controls { display: flex; gap: 10px; margin-top: 23px; }
+    .control-main, .icon-button {
+      border: 1px solid #38383d;
+      color: #e9e9eb;
+      background: linear-gradient(#29292d, #18181b);
+      border-radius: 7px;
+      box-shadow: inset 0 1px #4a4a50, 0 5px 12px #0008;
+      font-family: 'JetBrains Mono', monospace;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .control-main { padding: 13px 29px; font-size: 10px; letter-spacing: .18em; }
+    .icon-button { width: 45px; height: 42px; display: flex; align-items: center; justify-content: center; }
+    .duration-hint { margin-top: 22px; }
+    .controls button:hover, .duration-hint:hover { filter: brightness(1.25); }
+
+    footer {
+      margin-top: auto;
+      padding-top: 50px;
+      color: #45454b;
+      font-size: 9px;
+      letter-spacing: .2em;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    @media(max-width:620px) {
+      .timer-app { padding: 20px 12px; }
+      .hero { margin: 36px 0 24px; }
+      .display-grid { gap: 4px; grid-template-columns: repeat(3, 1fr) clamp(60px, 18vw, 90px); }
+      .flap-label { font-size: 7px; margin-top: 8px; }
+      .mode-switch { margin-top: 32px; }
+      .mode-switch button { padding: 8px 10px; font-size: 8px; }
+      .control-main { padding: 11px 18px; }
+      .icon-button { width: 40px; }
+    }
+  </style>
+</head>
+<body>
+
+  <main class="timer-app">
+    <header class="topbar">
+      <div class="brand-mark">◷ <span>CHRONO / 01</span></div>
+      <div class="status"><span class="status-dot"></span> SISTEMA ACTIVO</div>
+    </header>
+
+    <section class="hero">
+      <div class="eyebrow">INSTRUMENTO DE PRECISIÓN <span>•</span> MODO DIVISIÓN FLAP</div>
+      <h1 id="title-header">Temporizador</h1>
+      <p class="subtitle">El tiempo, reducido a su forma más esencial.</p>
+    </section>
+
+    <!-- Tablero Split-Flap con dígitos individuales de la app original -->
+    <section class="display-panel" aria-label="Temporizador">
+      <div class="display-grid">
+        
+        <!-- HORAS -->
+        <div class="flap-group">
+          <div class="flap-row">
+            <div id="card-h1" class="flap-card">
+              <div class="flap-half flap-top"><span class="flap-text">0</span></div>
+              <div class="flap-half flap-bottom"><span class="flap-text">0</span></div>
+            </div>
+            <div id="card-h2" class="flap-card">
+              <div class="flap-half flap-top"><span class="flap-text">0</span></div>
+              <div class="flap-half flap-bottom"><span class="flap-text">0</span></div>
+            </div>
+          </div>
+          <span class="flap-label">HORAS</span>
+        </div>
+
+        <!-- MINUTOS -->
+        <div class="flap-group">
+          <div class="flap-row">
+            <div id="card-m1" class="flap-card">
+              <div class="flap-half flap-top"><span class="flap-text">0</span></div>
+              <div class="flap-half flap-bottom"><span class="flap-text">0</span></div>
+            </div>
+            <div id="card-m2" class="flap-card">
+              <div class="flap-half flap-top"><span class="flap-text">0</span></div>
+              <div class="flap-half flap-bottom"><span class="flap-text">0</span></div>
+            </div>
+          </div>
+          <span class="flap-label">MINUTOS</span>
+        </div>
+
+        <!-- SEGUNDOS -->
+        <div class="flap-group">
+          <div class="flap-row">
+            <div id="card-s1" class="flap-card">
+              <div class="flap-half flap-top"><span class="flap-text">0</span></div>
+              <div class="flap-half flap-bottom"><span class="flap-text">0</span></div>
+            </div>
+            <div id="card-s2" class="flap-card">
+              <div class="flap-half flap-top"><span class="flap-text">0</span></div>
+              <div class="flap-half flap-bottom"><span class="flap-text">0</span></div>
+            </div>
+          </div>
+          <span class="flap-label">SEGUNDOS</span>
+        </div>
+
+        <!-- MILISEGUNDOS -->
+        <div class="flap-group flap-group-wide">
+          <div class="flap-row">
+            <div id="card-ms1" class="flap-card">
+              <div class="flap-half flap-top"><span class="flap-text">0</span></div>
+              <div class="flap-half flap-bottom"><span class="flap-text">0</span></div>
+            </div>
+            <div id="card-ms2" class="flap-card">
+              <div class="flap-half flap-top"><span class="flap-text">0</span></div>
+              <div class="flap-half flap-bottom"><span class="flap-text">0</span></div>
+            </div>
+          </div>
+          <span class="flap-label">MS</span>
+        </div>
+
+      </div>
+
+      <div class="display-baseline">
+        <span></span><span id="state">EN ESPERA</span><span></span>
+      </div>
+    </section>
+
+    <nav class="mode-switch">
+      <button id="btn-mode-sw" onclick="setAppMode('stopwatch')">CRONÓMETRO</button>
+      <button id="btn-mode-tm" class="active" onclick="setAppMode('timer')">TEMPORIZADOR</button>
+    </nav>
+
+    <div class="controls">
+      <button class="control-main" id="start">▶ <span>INICIAR</span></button>
+      <button class="icon-button" id="reset" aria-label="Reiniciar" title="Reiniciar">↻</button>
+      <button class="icon-button" id="mute" aria-label="Silenciar" title="Silenciar / Activar Sonido">◉</button>
+      <button class="icon-button" id="settings" aria-label="Configurar" title="Ajustar Tiempo">⚙</button>
+    </div>
+
+    <button class="duration-hint" id="duration">♧ DURACIÓN PROGRAMADA · 05:00</button>
+
+    <footer>PRECISIÓN DE SISTEMA <span>•</span> AUDIO ACTIVO <span>•</span> V 1.0.4</footer>
+  </main>
+
+  <script>
+    const state = {
+      mode: 'timer',
+      running: false,
+      muted: false,
+      remaining: 300000,
+      elapsed: 0,
+      anchor: 0,
+      timer: null,
+      audioCtx: null
+    };
+
+    // Almacén del estado de cada dígito split flap
+    const digitState = {
+      h1: '0', h2: '0',
+      m1: '0', m2: '0',
+      s1: '0', s2: '0',
+      ms1: '0', ms2: '0'
+    };
+
+    const $ = id => document.getElementById(id);
+    const pad = n => String(n).padStart(2, '0');
+
+    function getAudioContext() {
+      if (!state.audioCtx) {
+        state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (state.audioCtx.state === 'suspended') {
+        state.audioCtx.resume();
+      }
+      return state.audioCtx;
+    }
+
+    // Sonido Mecánico Nítido de Flap en 3D
+    function playFlapSound(isMajor = false) {
+      if (state.muted) return;
+      try {
+        const ctx = getAudioContext();
+        const now = ctx.currentTime;
+        const bufferSize = ctx.sampleRate * 0.02;
+        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.3));
+        }
+
+        const noise = ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = isMajor ? 650 : (1100 + Math.random() * 200);
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(isMajor ? 0.35 : 0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + (isMajor ? 0.04 : 0.02));
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+
+        noise.start(now);
+      } catch (e) {}
+    }
+
+    function playAlarmSound() {
+      if (state.muted) return;
+      try {
+        const ctx = getAudioContext();
+        for (let i = 0; i < 4; i++) {
+          const start = ctx.currentTime + i * 0.3;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(580, start);
+
+          gain.gain.setValueAtTime(0.25, start);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.22);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc.start(start);
+          osc.stop(start + 0.22);
+        }
+      } catch (e) {}
+    }
+
+    // Función central para animar individualmente cada dígito en 3D
+    function updateFlapDigit(id, newValue) {
+      if (digitState[id] === newValue) return;
+
+      const card = $(`card-${id}`);
+      if (!card) return;
+
+      const oldValue = digitState[id];
+      digitState[id] = newValue;
+
+      const leafTop = document.createElement('div');
+      leafTop.className = 'flap-half flap-top flap-leaf flap-leaf-top';
+      leafTop.innerHTML = `<span class="flap-text">${oldValue}</span>`;
+
+      const leafBottom = document.createElement('div');
+      leafBottom.className = 'flap-half flap-bottom flap-leaf flap-leaf-bottom';
+      leafBottom.innerHTML = `<span class="flap-text">${newValue}</span>`;
+
+      const topHalf = card.querySelector('.flap-top');
+      const bottomHalf = card.querySelector('.flap-bottom');
+
+      if (topHalf) topHalf.querySelector('.flap-text').textContent = newValue;
+
+      card.appendChild(leafTop);
+      card.appendChild(leafBottom);
+
+      if (!id.startsWith('ms')) {
+        playFlapSound(id.startsWith('m') || id.startsWith('h'));
+      }
+
+      setTimeout(() => {
+        if (bottomHalf) bottomHalf.querySelector('.flap-text').textContent = newValue;
+        if (leafTop.parentNode) card.removeChild(leafTop);
+        if (leafBottom.parentNode) card.removeChild(leafBottom);
+      }, 210);
+    }
+
+    function renderTime(timeMs) {
+      if (timeMs < 0) timeMs = 0;
+
+      const totalSeconds = Math.floor(timeMs / 1000);
+      const hours = Math.floor(totalSeconds / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+      const ms = Math.floor((timeMs % 1000) / 10);
+
+      const hStr = pad(hours);
+      const mStr = pad(minutes);
+      const sStr = pad(seconds);
+      const msStr = pad(ms);
+
+      updateFlapDigit('h1', hStr[0]);
+      updateFlapDigit('h2', hStr[1]);
+      updateFlapDigit('m1', mStr[0]);
+      updateFlapDigit('m2', mStr[1]);
+      updateFlapDigit('s1', sStr[0]);
+      updateFlapDigit('s2', sStr[1]);
+      updateFlapDigit('ms1', msStr[0]);
+      updateFlapDigit('ms2', msStr[1]);
+
+      if (state.mode === 'timer') {
+        $('state').textContent = state.running ? 'MEDICIÓN ACTIVA' : timeMs === 0 ? 'ALARMA ACTIVA' : 'EN ESPERA';
+      } else {
+        $('state').textContent = state.running ? 'CRONOMETRANDO' : 'CRONÓMETRO PAUSADO';
+      }
+    }
+
+    function tick() {
+      const now = performance.now();
+      if (state.mode === 'timer') {
+        const remaining = Math.max(0, state.anchor - now);
+        state.remaining = remaining;
+        renderTime(remaining);
+
+        if (remaining <= 0) {
+          state.running = false;
+          clearInterval(state.timer);
+          $('start').innerHTML = '▶ <span>INICIAR</span>';
+          playAlarmSound();
+        }
+      } else {
+        state.elapsed = now - state.anchor;
+        renderTime(state.elapsed);
+      }
+    }
+
+    $('start').onclick = () => {
+      getAudioContext();
+      if (state.running) {
+        state.running = false;
+        clearInterval(state.timer);
+        $('start').innerHTML = '▶ <span>INICIAR</span>';
+        if (state.mode === 'timer') {
+          state.remaining = Math.max(0, state.anchor - performance.now());
+        }
+      } else {
+        state.running = true;
+        if (state.mode === 'timer') {
+          if (state.remaining <= 0) state.remaining = 300000;
+          state.anchor = performance.now() + state.remaining;
+        } else {
+          state.anchor = performance.now() - state.elapsed;
+        }
+        state.timer = setInterval(tick, 35);
+        $('start').innerHTML = 'Ⅱ <span>PAUSAR</span>';
+      }
+      renderTime(state.mode === 'timer' ? state.remaining : state.elapsed);
+    };
+
+    $('reset').onclick = () => {
+      state.running = false;
+      clearInterval(state.timer);
+      state.remaining = 300000;
+      state.elapsed = 0;
+      $('start').innerHTML = '▶ <span>INICIAR</span>';
+      renderTime(state.mode === 'timer' ? state.remaining : 0);
+    };
+
+    $('mute').onclick = () => {
+      state.muted = !state.muted;
+      $('mute').textContent = state.muted ? '⊘' : '◉';
+    };
+
+    function promptSettings() {
+      const val = prompt('Ingresa la duración del temporizador en minutos:', Math.round(state.remaining / 60000) || 5);
+      if (val !== null && !isNaN(val) && Number(val) > 0) {
+        state.remaining = Number(val) * 60000;
+        const totalMin = Math.floor(state.remaining / 60000);
+        const hh = pad(Math.floor(totalMin / 60));
+        const mm = pad(totalMin % 60);
+        $('duration').textContent = `♧ DURACIÓN PROGRAMADA · ${hh}:${mm}`;
+        if (!state.running && state.mode === 'timer') {
+          renderTime(state.remaining);
+        }
+      }
+    }
+
+    $('settings').onclick = promptSettings;
+    $('duration').onclick = promptSettings;
+
+    function setAppMode(mode) {
+      if (state.mode === mode) return;
+
+      state.running = false;
+      clearInterval(state.timer);
+      state.mode = mode;
+
+      $('start').innerHTML = '▶ <span>INICIAR</span>';
+
+      if (mode === 'stopwatch') {
+        $('btn-mode-sw').classList.add('active');
+        $('btn-mode-tm').classList.remove('active');
+        $('title-header').textContent = 'Cronómetro';
+        state.elapsed = 0;
+        renderTime(0);
+      } else {
+        $('btn-mode-tm').classList.add('active');
+        $('btn-mode-sw').classList.remove('active');
+        $('title-header').textContent = 'Temporizador';
+        renderTime(state.remaining);
+      }
+    }
+
+    window.onload = () => {
+      renderTime(state.remaining);
+    };
+  </script>
+</body>
+</html>
